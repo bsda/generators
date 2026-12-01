@@ -83,6 +83,7 @@ class ArgoCDProjectConfigSpec(KubernetesResourceSpec):
     destinations: list = []
     cluster_resource_whitelist: list = []
     source_namespaces: list = None
+    orphaned_resources: dict = None
 
 
 class ArgoCDProject(KubernetesResource):
@@ -98,6 +99,8 @@ class ArgoCDProject(KubernetesResource):
         self.root.spec.sourceNamespaces = self.config.source_namespaces or [
             f"argocd-project-{self.name}"
         ]
+        if self.config.orphaned_resources:
+            self.root.spec.orphanedResources = self.config.orphaned_resources
 
 
 @kgenlib.register_generator(

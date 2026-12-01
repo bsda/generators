@@ -142,7 +142,7 @@ class Workload(KubernetesResource):
                         },
                         "topologyKey": "kubernetes.io/hostname",
                     },
-                    "weight": 40,
+                    "weight": 80,
                 }
             )
 
@@ -160,7 +160,7 @@ class Workload(KubernetesResource):
                         },
                         "topologyKey": "topology.kubernetes.io/zone",
                     },
-                    "weight": 80,
+                    "weight": 100,
                 }
             )
 
