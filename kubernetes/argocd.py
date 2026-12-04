@@ -14,6 +14,7 @@ class ArgoCDApplicationConfigSpec(KubernetesResourceSpec):
     source: dict
     sync_policy: dict = None
     ignore_differences: list[dict] = None
+    info: list[dict] = None
 
 
 class ArgoCDApplication(KubernetesResource):
@@ -32,6 +33,7 @@ class ArgoCDApplication(KubernetesResource):
         self.root.spec.syncPolicy = self.config.sync_policy
 
         self.root.spec.ignoreDifferences = self.config.ignore_differences
+        self.root.spec.info = self.config.info
 
         self.namespace = (
             self.config.namespace or f"argocd-project-{self.config.project}"
@@ -81,6 +83,7 @@ class ArgoCDProjectConfigSpec(KubernetesResourceSpec):
     destinations: list = []
     cluster_resource_whitelist: list = []
     source_namespaces: list = None
+    orphaned_resources: dict = None
 
 
 class ArgoCDProject(KubernetesResource):
@@ -96,6 +99,8 @@ class ArgoCDProject(KubernetesResource):
         self.root.spec.sourceNamespaces = self.config.source_namespaces or [
             f"argocd-project-{self.name}"
         ]
+        if self.config.orphaned_resources:
+            self.root.spec.orphanedResources = self.config.orphaned_resources
 
 
 @kgenlib.register_generator(
@@ -110,7 +115,8 @@ class GenArgoCDProject(kgenlib.BaseStore):
         name = config.get("name", self.name)
 
         self.add(ArgoCDProject(name=name, namespace=namespace, config=config))
-        self.add(Namespace(name=f"argocd-project-{name}", config=config))
+        # TODO Make this optional
+        # self.add(Namespace(name=f"argocd-project-{name}", config=config))
 
 
 @kgenlib.register_generator(
