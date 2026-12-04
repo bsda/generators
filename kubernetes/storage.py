@@ -4,6 +4,8 @@ import logging
 import os
 from typing import Any, Optional
 
+from kapitan import cached
+from kapitan.inputs.kadet import current_target
 from kapitan.resources import inventory
 
 from .common import (
@@ -100,6 +102,10 @@ class SharedConfig(KubernetesResource):
             k: v for k, v in self.root.to_dict().items()
             if k in keys and v
         }
+        # Refs resolve only when kapitan writes the file, so the data still holds ?{...} tokens here.
+        # Hash what they resolve to: otherwise a new value in an existing ref never changes the checksum.
+        if cached.revealer_obj:
+            subset = cached.revealer_obj.compile_obj(subset, target_name=current_target.get())
         canonical = json.dumps(subset, sort_keys=True)
         return hashlib.sha256(canonical.encode()).hexdigest()
 
