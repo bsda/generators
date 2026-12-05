@@ -361,7 +361,17 @@ class VPAConfigSpec(kgenlib.BaseModel):
 class HPAConfigSpec(kgenlib.BaseModel):
     min_replicas: Optional[int] = None
     max_replicas: Optional[int] = None
+    # metrics and behavior are passed through to the manifest verbatim, so both
+    # are written in inventory exactly as Kubernetes expects them (camelCase:
+    # scaleUp, stabilizationWindowSeconds, periodSeconds, selectPolicy).
+    #
+    # behavior was previously typed as a nested pydantic model. That silently
+    # produced nothing: snake_case input parsed but a model object assigned into
+    # the manifest tree does not survive serialization, and camelCase input was
+    # rejected as unknown fields, leaving an empty model that got pruned. As a
+    # result `behavior` appeared in no compiled HPA at all.
     metrics: List[Dict[str, Any]] = []
+    behavior: Optional[Dict[str, Any]] = None
 
 class ServiceMonitororConfigSpec(kgenlib.BaseModel):
     endpoints: list = []
@@ -386,6 +396,7 @@ class WorkloadConfigSpec(KubernetesResourceSpec, ContainerSpec):
     application: Optional[str] = None
     auto_pdb: bool = False
     backend_config: dict = {}
+    checksum_annotation: bool = False
     frontend_config: dict = {}
     cluster_role: Optional[Dict] = None
     containers: dict = {}
