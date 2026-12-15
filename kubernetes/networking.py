@@ -74,6 +74,42 @@ class NetworkPolicy(KubernetesResource):
             self.root.spec.setdefault("policyTypes", []).append("Egress")
 
 
+class NamespaceNetworkPolicySpec(KubernetesResourceSpec):
+    pod_selector: Optional[Dict[str, Any]] = None
+    ingress: Optional[List[Dict[str, Any]]] = None
+    egress: Optional[List[Dict[str, Any]]] = None
+
+
+class NamespaceNetworkPolicy(KubernetesResource):
+    kind: str = "NetworkPolicy"
+    api_version: str = "networking.k8s.io/v1"
+    config: NamespaceNetworkPolicySpec
+
+    def body(self):
+        super().body()
+        policy = self.config
+        # Output is pruned, so `podSelector: {}` would vanish: spell "every pod" with a label nothing sets.
+        self.root.spec.podSelector = policy.pod_selector or {
+            "matchExpressions": [
+                {"key": "kapicorp.dev/never-set", "operator": "DoesNotExist"}
+            ]
+        }
+        self.root.spec.ingress = policy.ingress
+        self.root.spec.egress = policy.egress
+        if policy.ingress:
+            self.root.spec.setdefault("policyTypes", []).append("Ingress")
+        if policy.egress:
+            self.root.spec.setdefault("policyTypes", []).append("Egress")
+
+
+@kgenlib.register_generator(path="generators.kubernetes.network_policies")
+class NetworkPolicyGenerator(kgenlib.BaseStore):
+    name: str
+
+    def body(self):
+        self.add(NamespaceNetworkPolicy(name=self.name, config=self.config))
+
+
 class HealthCheckPolicy(KubernetesResource):
     kind: str = "HealthCheckPolicy"
     api_version: str = "networking.gke.io/v1"
