@@ -382,6 +382,8 @@ class PrometheusRuleConfigSpec(kgenlib.BaseModel):
 
 
 class NetworkPolicySpec(KubernetesResourceSpec):
+    pod_selector: Optional[Dict[str, Any]] = None
+    policy_types: Optional[List[str]] = None
     ingress: Optional[List[Dict[str, Any]]] = None
     egress: Optional[List[Dict[str, Any]]] = None
 

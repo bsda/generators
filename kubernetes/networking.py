@@ -59,47 +59,28 @@ class NetworkPolicy(KubernetesResource):
     kind: str = "NetworkPolicy"
     api_version: str = "networking.k8s.io/v1"
     config: NetworkPolicySpec
+    workload: Any = None
 
     def body(self):
         super().body()
         policy = self.config
-        workload = self.workload
-        self.root.spec.podSelector.matchLabels = workload.root.metadata.labels
+        # With neither, podSelector is omitted, which the API reads as every pod in the namespace.
+        if self.workload is not None:
+            self.root.spec.podSelector.matchLabels = self.workload.root.metadata.labels
+        elif policy.pod_selector:
+            self.root.spec.podSelector = policy.pod_selector
         self.root.spec.ingress = policy.ingress
         self.root.spec.egress = policy.egress
-        if self.root.spec.ingress:
-            self.root.spec.setdefault("policyTypes", []).append("Ingress")
-
-        if self.root.spec.egress:
-            self.root.spec.setdefault("policyTypes", []).append("Egress")
-
-
-class NamespaceNetworkPolicySpec(KubernetesResourceSpec):
-    pod_selector: Optional[Dict[str, Any]] = None
-    ingress: Optional[List[Dict[str, Any]]] = None
-    egress: Optional[List[Dict[str, Any]]] = None
-
-
-class NamespaceNetworkPolicy(KubernetesResource):
-    kind: str = "NetworkPolicy"
-    api_version: str = "networking.k8s.io/v1"
-    config: NamespaceNetworkPolicySpec
-
-    def body(self):
-        super().body()
-        policy = self.config
-        # Output is pruned, so `podSelector: {}` would vanish: spell "every pod" with a label nothing sets.
-        self.root.spec.podSelector = policy.pod_selector or {
-            "matchExpressions": [
-                {"key": "kapicorp.dev/never-set", "operator": "DoesNotExist"}
-            ]
-        }
-        self.root.spec.ingress = policy.ingress
-        self.root.spec.egress = policy.egress
-        if policy.ingress:
-            self.root.spec.setdefault("policyTypes", []).append("Ingress")
-        if policy.egress:
-            self.root.spec.setdefault("policyTypes", []).append("Egress")
+        # Pruning drops empty rule lists, and without policyTypes the API assumes Ingress,
+        # so `egress: []` (deny all egress) has to be spelled out here.
+        self.root.spec.policyTypes = policy.policy_types or [
+            direction
+            for direction, rules in (
+                ("Ingress", policy.ingress),
+                ("Egress", policy.egress),
+            )
+            if rules is not None
+        ]
 
 
 @kgenlib.register_generator(path="generators.kubernetes.network_policies")
@@ -107,7 +88,7 @@ class NetworkPolicyGenerator(kgenlib.BaseStore):
     name: str
 
     def body(self):
-        self.add(NamespaceNetworkPolicy(name=self.name, config=self.config))
+        self.add(NetworkPolicy(name=self.name, config=self.config))
 
 
 class HealthCheckPolicy(KubernetesResource):
